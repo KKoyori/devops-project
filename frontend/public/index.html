@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Wiki Master</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="style.css" />
+    <script src="app.js" type="module"></script>
+  </head>
+  <body>
+    <header>
+      <h1>Wiki Master</h1>
+      <nav>
+        <button type="button" id="show-search" aria-pressed="true">Recherche</button>
+        <button type="button" id="show-collection" aria-pressed="false">Ma collection</button>
+      </nav>
+      <label class="player">
+        Joueur
+        <input id="player" maxlength="32" autocomplete="username" spellcheck="false" />
+      </label>
+    </header>
+
+    <main>
+      <form id="search-form" role="search">
+        <input
+          id="query"
+          type="search"
+          maxlength="100"
+          aria-label="Rechercher un article"
+          placeholder="Un volcan, une ville, un scientifique…"
+          required
+        />
+        <button type="submit">Rechercher</button>
+      </form>
+      <p id="message" role="status"></p>
+      <ul id="cards"></ul>
+    </main>
+
+    <template id="card-template">
+      <li class="card">
+        <div class="picture"><img alt="" loading="lazy" /></div>
+        <div class="body">
+          <span class="rarity"></span>
+          <h2><a target="_blank" rel="noopener noreferrer"></a></h2>
+          <p class="extract"></p>
+          <button type="button"></button>
+        </div>
+      </li>
+    </template>
+  </body>
+</html>

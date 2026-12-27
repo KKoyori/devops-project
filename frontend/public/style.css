@@ -1,0 +1,192 @@
+:root {
+  --background: #eef2f3;
+  --surface: #ffffff;
+  --text: #1c2b31;
+  --muted: #55676f;
+  --accent: #1f4e5f;
+  --common: #66757c;
+  --rare: #1d6fa8;
+  --epic: #7a3fa0;
+  --legendary: #a85d00;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+  font: 1rem/1.5 system-ui, sans-serif;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+  padding: 0.75rem 1.5rem;
+  background: var(--accent);
+  color: #fff;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+button,
+input {
+  padding: 0.5rem 0.8rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font: inherit;
+}
+
+button {
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+}
+
+button:disabled {
+  background: var(--background);
+  color: var(--muted);
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 3px solid #e0a030;
+  outline-offset: 2px;
+}
+
+nav button[aria-pressed="true"] {
+  background: #fff;
+  color: var(--accent);
+}
+
+.player {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+.player input {
+  width: 10rem;
+}
+
+main {
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+
+form {
+  display: flex;
+  gap: 0.5rem;
+}
+
+form[hidden] {
+  display: none;
+}
+
+form input {
+  flex: 1;
+  min-width: 0;
+  border-color: #b8c4c9;
+}
+
+#message {
+  min-height: 1.5rem;
+  color: var(--muted);
+}
+
+#cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  --rarity: var(--common);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 3px solid var(--rarity);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.card[data-rarity="rare"] {
+  --rarity: var(--rare);
+}
+
+.card[data-rarity="epic"] {
+  --rarity: var(--epic);
+}
+
+.card[data-rarity="legendary"] {
+  --rarity: var(--legendary);
+}
+
+.picture {
+  height: 10rem;
+  background: var(--rarity);
+}
+
+.picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.picture img[hidden] {
+  display: none;
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+  padding: 0.9rem;
+}
+
+.rarity {
+  color: var(--rarity);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.card h2 {
+  margin: 0;
+  font-size: 1.1rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.card a {
+  color: inherit;
+}
+
+.extract {
+  display: -webkit-box;
+  margin: 0 0 auto;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.9rem;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+}
+
+.card button {
+  width: 100%;
+  margin-top: 0.5rem;
+}
