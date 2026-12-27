@@ -1,0 +1,27 @@
+# Secrets et configuration locale
+.env
+*.pem
+*.key
+kubeconfig*
+.vault_pass
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+*.tfplan
+
+# Ansible
+*.retry
+ansible/inventory/generated*
+
+# C++
+build/
+
+# Editeurs et OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
