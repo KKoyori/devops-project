@@ -1,0 +1,4 @@
+# DL3008 : Debian retire les anciennes versions de ses dépôts, figer chaque
+# paquet casserait la construction à la première mise à jour de sécurité.
+ignored:
+  - DL3008
