@@ -1,0 +1,5 @@
+apiVersion: v2
+name: wikimaster
+description: Jeu de cartes basé sur Wikipédia (frontend, API et PostgreSQL)
+type: application
+version: 0.1.0
