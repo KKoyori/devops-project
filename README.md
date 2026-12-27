@@ -10,10 +10,23 @@ Projet DevOps ISIMA 2027, réalisé par Lucas Chanet et Marin Chauvet.
 | Dossier    | Contenu                                         |
 |------------|-------------------------------------------------|
 | `backend/` | API C++ : recherche de cartes et collections     |
+| `frontend/`| Interface HTML/JS servie par Nginx              |
+
+## Lancer le jeu en local
+
+Seul Docker est nécessaire. Copier `.env.example` vers `.env`, y choisir un mot
+de passe, puis :
+
+```sh
+docker compose up --build
+```
+
+Le jeu est disponible sur <http://localhost:8080>. Les collections sont gardées
+dans un volume Docker : elles survivent à `docker compose down`.
 
 ## Lancer les tests du backend
 
-Seul Docker est nécessaire, la compilation se fait dans l'image :
+La compilation se fait dans l'image :
 
 ```sh
 docker build --target test backend

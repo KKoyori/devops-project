@@ -1,0 +1,42 @@
+# Environnement de développement local. La production utilise Kubernetes.
+name: wikimaster
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: wikimaster
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copier .env.example vers .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U wikimaster"]
+      interval: 3s
+      retries: 20
+
+  backend:
+    build: backend
+    environment:
+      DATABASE_URL: postgres://wikimaster:${POSTGRES_PASSWORD}@db:5432/wikimaster
+    depends_on:
+      db:
+        condition: service_healthy
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  frontend:
+    build: frontend
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      - backend
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /etc/nginx/conf.d:uid=101,gid=101
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  db-data:
