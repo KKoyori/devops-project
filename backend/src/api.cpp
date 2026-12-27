@@ -40,11 +40,11 @@ void reply(Response& res, int status, const json& body) {
 
 std::string userOf(const Request& req) {
   const auto& user = req.path_params.at("user");
-  const bool valid = user.size() >= 2 && user.size() <= 32 &&
-                     std::ranges::all_of(user, [](unsigned char c) {
-                       return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
-                              (c >= '0' && c <= '9') || c == '_' || c == '-';
-                     });
+  const bool valid =
+      user.size() >= 2 && user.size() <= 32 && std::ranges::all_of(user, [](unsigned char c) {
+        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+               c == '_' || c == '-';
+      });
   if (!valid) throw HttpError{400, "pseudo invalide"};
   return user;
 }
@@ -98,7 +98,8 @@ void registerRoutes(httplib::Server& server, CardSource& cards, Collections& col
 
   // Ne vérifie pas la base : une panne de PostgreSQL ne doit pas provoquer le
   // redémarrage de tous les pods.
-  server.Get("/healthz", [](const Request&, Response& res) { reply(res, 200, {{"status", "ok"}}); });
+  server.Get("/healthz",
+             [](const Request&, Response& res) { reply(res, 200, {{"status", "ok"}}); });
 
   server.Get("/ready", [&](const Request&, Response& res) {
     try {

@@ -35,8 +35,9 @@ TEST_CASE("cycle de vie d'une collection dans PostgreSQL") {
   {
     pqxx::connection admin(url);
     pqxx::work tx(admin);
-    tx.exec("SELECT pg_terminate_backend(pid) FROM pg_stat_activity"
-            " WHERE pid <> pg_backend_pid() AND backend_type = 'client backend'");
+    tx.exec(
+        "SELECT pg_terminate_backend(pid) FROM pg_stat_activity"
+        " WHERE pid <> pg_backend_pid() AND backend_type = 'client backend'");
     tx.commit();
   }
   CHECK(store.list(user).size() == 1);

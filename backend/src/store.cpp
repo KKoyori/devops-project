@@ -123,9 +123,8 @@ std::vector<Card> PostgresStore::list(const std::string& user) {
 
 bool PostgresStore::remove(const std::string& user, std::int64_t pageId) {
   return transact([&](pqxx::work& tx) {
-    const auto result =
-        tx.exec("DELETE FROM collected_cards WHERE username = $1 AND page_id = $2",
-                pqxx::params{user, pageId});
+    const auto result = tx.exec("DELETE FROM collected_cards WHERE username = $1 AND page_id = $2",
+                                pqxx::params{user, pageId});
     return result.affected_rows() == 1;
   });
 }

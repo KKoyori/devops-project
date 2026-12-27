@@ -11,6 +11,7 @@ Projet DevOps ISIMA 2027, réalisé par Lucas Chanet et Marin Chauvet.
 |------------|-------------------------------------------------|
 | `backend/` | API C++ : recherche de cartes et collections     |
 | `frontend/`| Interface HTML/JS servie par Nginx              |
+| `scripts/` | Contrôles de qualité, communs à la CI et au poste |
 
 ## Lancer le jeu en local
 
@@ -34,3 +35,16 @@ docker build --target test backend
 
 Le test d'intégration avec PostgreSQL est ignoré si la variable
 `TEST_DATABASE_URL` n'est pas définie.
+
+## Intégration continue
+
+GitHub Actions vérifie chaque pull request : format et qualité du code, recherche
+de secrets et de mauvaises configurations, tests avec une vraie base PostgreSQL,
+puis recherche de vulnérabilités dans les images. Seule la branche `main` publie
+les images sur GHCR, avec l'empreinte du commit comme version.
+
+Les mêmes contrôles se lancent en local, depuis un terminal Bash :
+
+```sh
+./scripts/lint.sh
+```
