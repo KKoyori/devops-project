@@ -15,7 +15,7 @@ kubeconfig*
 
 # Ansible
 *.retry
-ansible/inventory/generated*
+infra/ansible/inventory/generated*
 
 # C++
 build/
