@@ -1,0 +1,8 @@
+# Le niveau "restricted" refuse tout pod qui demande root ou des privilèges.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: wikimaster
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/warn: restricted

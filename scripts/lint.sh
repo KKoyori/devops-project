@@ -26,8 +26,13 @@ secrets() {
 misconfigurations() {
   in_docker ghcr.io/aquasecurity/trivy:0.77.0 config --quiet --exit-code 1 --severity HIGH,CRITICAL .
 }
+chart() {
+  in_docker alpine/helm:4.3.3 lint --strict deploy/helm/wikimaster &&
+    in_docker alpine/helm:4.3.3 template wm deploy/helm/wikimaster |
+    docker run --rm --quiet -i ghcr.io/yannh/kubeconform:v0.7.0 -strict -summary -ignore-missing-schemas
+}
 
-checks=(clang_format dockerfiles workflows yaml secrets misconfigurations)
+checks=(clang_format dockerfiles workflows yaml secrets misconfigurations chart)
 pids=()
 for check in "${checks[@]}"; do
   "$check" >"$logs/$check" 2>&1 &

@@ -1,5 +1,9 @@
 extends: default
 
+# Les templates Helm ne sont pas du YAML valide avant leur rendu.
+ignore:
+  - deploy/helm/*/templates/
+
 rules:
   document-start: disable
   line-length:

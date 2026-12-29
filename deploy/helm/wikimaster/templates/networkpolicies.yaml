@@ -1,0 +1,155 @@
+{{- $frontend := dict "root" $ "component" "frontend" }}
+{{- $backend := dict "root" $ "component" "backend" }}
+{{- $net := .Values.networkPolicy }}
+# Tout est interdit par défaut. Les règles suivantes ouvrent un chemin unique :
+# ingress -> frontend -> backend -> base de données.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-default-deny
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-allow-dns
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-frontend
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "wikimaster.selectorLabels" $frontend | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $net.ingressNamespace }}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - port: 8080
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "wikimaster.selectorLabels" $backend | nindent 14 }}
+      ports:
+        - port: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-backend
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "wikimaster.selectorLabels" $backend | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "wikimaster.selectorLabels" $frontend | nindent 14 }}
+      ports:
+        - port: 8080
+    # Collecte des métriques.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $net.monitoringNamespace }}
+      ports:
+        - port: 9090
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: {{ .Release.Name }}-db
+      ports:
+        - port: 5432
+    # Wikipédia, mais ni le réseau interne ni le service de métadonnées du cloud.
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+              - 169.254.0.0/16
+      ports:
+        - port: 443
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-database
+spec:
+  podSelector:
+    matchLabels:
+      cnpg.io/cluster: {{ .Release.Name }}-db
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "wikimaster.selectorLabels" $backend | nindent 14 }}
+      ports:
+        - port: 5432
+    # Réplication entre les instances.
+    - from:
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: {{ .Release.Name }}-db
+      ports:
+        - port: 5432
+        - port: 8000
+    # L'opérateur surveille l'état des instances.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $net.operatorNamespace }}
+      ports:
+        - port: 5432
+        - port: 8000
+    # Collecte des métriques.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $net.monitoringNamespace }}
+      ports:
+        - port: 9187
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: {{ .Release.Name }}-db
+      ports:
+        - port: 5432
+        - port: 8000
+    # Chaque instance publie son état dans l'API Kubernetes, dont l'adresse
+    # dépend du cluster.
+    - ports:
+        - port: 443
+        - port: 6443

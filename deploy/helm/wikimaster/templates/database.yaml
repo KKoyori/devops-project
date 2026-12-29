@@ -1,0 +1,30 @@
+# Géré par l'opérateur CloudNativePG : réplication, bascule automatique vers
+# une copie si le primaire tombe, et mot de passe généré dans un Secret.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ .Release.Name }}-db
+  labels:
+    {{- include "wikimaster.labels" (dict "root" $ "component" "database") | nindent 4 }}
+spec:
+  instances: {{ .Values.database.instances }}
+  imageName: {{ .Values.database.image }}
+  bootstrap:
+    initdb:
+      database: wikimaster
+      owner: wikimaster
+  postgresql:
+    # Une écriture n'est confirmée qu'une fois copiée sur un autre nœud. Si
+    # aucune copie n'est disponible, le jeu continue plutôt que de se bloquer.
+    synchronous:
+      method: any
+      number: 1
+      dataDurability: preferred
+  affinity:
+    enablePodAntiAffinity: true
+    podAntiAffinityType: required
+    topologyKey: kubernetes.io/hostname
+  storage:
+    size: {{ .Values.database.storage }}
+  resources:
+    {{- toYaml .Values.database.resources | nindent 4 }}

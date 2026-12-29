@@ -1,0 +1,50 @@
+# Les images sont publiées par la CI avec l'empreinte du commit comme version.
+backend:
+  image:
+    repository: ghcr.io/kkoyori/devops-project/backend
+    tag: 7e2388773df8a1300c8406966f3ad0dd715e2b93
+  # Nombre de pods, ajusté selon la charge du processeur.
+  minReplicas: 2
+  maxReplicas: 5
+  targetCpuPercent: 70
+  resources:
+    requests:
+      cpu: 50m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+
+frontend:
+  image:
+    repository: ghcr.io/kkoyori/devops-project/frontend
+    tag: 7e2388773df8a1300c8406966f3ad0dd715e2b93
+  replicas: 2
+  resources:
+    requests:
+      cpu: 20m
+      memory: 32Mi
+    limits:
+      memory: 64Mi
+
+database:
+  # Un primaire et deux copies, chacun sur un nœud différent.
+  instances: 3
+  image: ghcr.io/cloudnative-pg/postgresql:17.7-standard-trixie
+  storage: 1Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+
+ingress:
+  className: traefik
+  # Vide : répond à tous les noms de domaine.
+  host: ""
+
+networkPolicy:
+  # Namespaces autorisés à joindre l'application.
+  ingressNamespace: kube-system
+  monitoringNamespace: monitoring
+  operatorNamespace: cnpg-system
