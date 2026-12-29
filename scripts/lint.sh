@@ -16,7 +16,10 @@ clang_format() {
     apt-get update -qq && apt-get install -y -qq --no-install-recommends clang-format >/dev/null 2>&1
     clang-format --dry-run --Werror backend/src/* backend/tests/*'
 }
-dockerfiles() { in_docker hadolint/hadolint:v2.17.0 hadolint backend/Dockerfile frontend/Dockerfile; }
+dockerfiles() {
+  in_docker hadolint/hadolint:v2.17.0 hadolint \
+    backend/Dockerfile frontend/Dockerfile tools/Dockerfile
+}
 workflows() { in_docker rhysd/actionlint:1.7.12 -color; }
 yaml() { in_docker cytopia/yamllint:1 --strict .; }
 secrets() {
@@ -31,8 +34,16 @@ chart() {
     in_docker alpine/helm:4.3.3 template wm deploy/helm/wikimaster |
     docker run --rm --quiet -i ghcr.io/yannh/kubeconform:v0.7.0 -strict -summary -ignore-missing-schemas
 }
+terraform_code() {
+  # Le volume garde les providers d'une exécution à l'autre.
+  docker run --rm --quiet -v "$repo:/repo:ro" -w /repo/infra/terraform \
+    -v wikimaster-terraform:/data -e TF_DATA_DIR=/data --entrypoint sh hashicorp/terraform:1.17.3 -c '
+      terraform fmt -check -diff &&
+      terraform init -backend=false -input=false -lockfile=readonly >/dev/null &&
+      terraform validate'
+}
 
-checks=(clang_format dockerfiles workflows yaml secrets misconfigurations chart)
+checks=(clang_format dockerfiles workflows yaml secrets misconfigurations chart terraform_code)
 pids=()
 for check in "${checks[@]}"; do
   "$check" >"$logs/$check" 2>&1 &
