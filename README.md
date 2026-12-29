@@ -12,6 +12,8 @@ Projet DevOps ISIMA 2027, réalisé par Lucas Chanet et Marin Chauvet.
 | `backend/` | API C++ : recherche de cartes et collections     |
 | `frontend/`| Interface HTML/JS servie par Nginx              |
 | `deploy/`  | Chart Helm et cluster local de test             |
+| `infra/`   | Terraform : réseau et machines sur Azure        |
+| `tools/`   | Conteneur avec tous les outils de déploiement   |
 | `scripts/` | Contrôles de qualité, communs à la CI et au poste |
 
 ## Lancer le jeu en local
@@ -125,3 +127,35 @@ Les règles réseau se vérifient depuis de vrais pods, une fois le jeu install�
 ```sh
 ./scripts/test-network.sh
 ```
+
+## Créer l'infrastructure sur Azure
+
+Prérequis : Docker et un abonnement Azure. Terraform, Ansible, Azure CLI, Helm et
+kubectl sont fournis par le conteneur `tools`, dans la même version pour tous.
+
+```sh
+docker compose run --rm tools            # ouvre un terminal avec les outils
+az login --use-device-code               # une seule fois
+cd infra/terraform
+terraform init
+terraform apply
+```
+
+`terraform destroy` supprime tout et arrête la facturation. Les machines
+s'éteignent aussi chaque soir à 23 h (variable `shutdown_time`).
+
+## Choix d'architecture : infrastructure
+
+- **Trois nœuds, tous identiques** : chacun peut porter le control plane et le
+  jeu. Il faut trois membres à etcd pour garder une majorité quand un nœud tombe.
+- **Zones de disponibilité** : chaque nœud est dans un centre de données différent
+  de la région.
+- **Un seul point d'entrée** : le load balancer Azure porte l'unique adresse
+  publique et n'envoie du trafic qu'aux nœuds qui répondent.
+- **Accès d'administration filtré** : SSH et l'API Kubernetes ne sont ouverts qu'à
+  l'adresse IP de la personne qui déploie, et SSH n'accepte que des clés.
+- **Pas d'AKS** : le Kubernetes géré par Azure rendrait Ansible inutile, alors que
+  la configuration des serveurs fait partie du projet.
+- **État Terraform local** : il contient la clé SSH, il est donc exclu de Git. Une
+  seule personne déploie à la fois ; un stockage distant avec verrou serait
+  nécessaire pour une équipe plus grande.
