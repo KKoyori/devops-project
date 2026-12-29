@@ -65,8 +65,8 @@ helm upgrade --install cnpg cnpg/cloudnative-pg --version 0.30.0 \
   --namespace cnpg-system --create-namespace --wait
 
 # Le jeu
-helm upgrade --install wm deploy/helm/wikimaster \
-  --namespace wikimaster --create-namespace
+kubectl apply -f deploy/namespace.yaml
+helm upgrade --install wm deploy/helm/wikimaster --namespace wikimaster
 kubectl -n wikimaster wait --for=condition=Ready cluster/wm-db --timeout=5m
 
 # Accès sur http://localhost:8080
@@ -105,3 +105,23 @@ interrogé en continu :
 | < 97 s | collections de nouveau accessibles, sans perte de carte       |
 
 L'essentiel du délai vient de la détection du nœud perdu par Kubernetes.
+
+## Choix d'architecture : sécurité
+
+- **Réseau fermé par défaut** : les NetworkPolicies n'ouvrent que le chemin
+  ingress, frontend, backend, base de données. Un frontend compromis ne peut pas
+  joindre la base. Le backend peut sortir vers Internet pour lire Wikipédia, mais
+  pas vers le réseau interne ni les métadonnées du cloud.
+- **Pods restreints** : le namespace applique le niveau `restricted` de Kubernetes,
+  qui refuse tout pod demandant root ou des privilèges.
+- **Aucun secret dans Git** : CloudNativePG génère le mot de passe de la base dans
+  le cluster. Sealed Secrets a été écarté : il sert à stocker un secret chiffré
+  dans Git, or nous n'en avons aucun à y mettre.
+- **Chaîne d'approvisionnement** : la CI cherche les secrets oubliés et les
+  vulnérabilités, et ses actions tierces sont figées par empreinte.
+
+Les règles réseau se vérifient depuis de vrais pods, une fois le jeu installé :
+
+```sh
+./scripts/test-network.sh
+```
