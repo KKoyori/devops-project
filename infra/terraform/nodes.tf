@@ -69,7 +69,7 @@ resource "azurerm_linux_virtual_machine" "node" {
 }
 
 resource "azurerm_dev_test_global_vm_shutdown_schedule" "node" {
-  for_each = var.shutdown_time == null ? {} : local.nodes
+  for_each = var.shutdown_time == "" ? {} : local.nodes
 
   virtual_machine_id    = azurerm_linux_virtual_machine.node[each.key].id
   location              = azurerm_resource_group.main.location

@@ -142,14 +142,25 @@ terraform apply
 ```
 
 `terraform destroy` supprime tout et arrête la facturation. Les machines
-s'éteignent aussi chaque soir à 23 h (variable `shutdown_time`).
+s'éteignent aussi chaque soir à 23 h, et ne se rallument pas seules. Pour laisser
+le jeu en ligne jour et nuit :
+
+```sh
+terraform apply -var shutdown_time=
+```
+
+L'ensemble coûte environ 4,50 $ par jour sans arrêt, hors taxes, aux tarifs de
+décembre 2026.
 
 ## Choix d'architecture : infrastructure
 
 - **Trois nœuds, tous identiques** : chacun peut porter le control plane et le
   jeu. Il faut trois membres à etcd pour garder une majorité quand un nœud tombe.
-- **Zones de disponibilité** : chaque nœud est dans un centre de données différent
-  de la région.
+- **Région Spain Central** : la seule région autorisée par l'abonnement étudiant qui
+  donne accès à deux zones de disponibilité pour cette taille de machine (x86).
+- **Deux zones pour trois nœuds** : la perte d'un nœud, ou de la zone qui en a un
+  seul, laisse une majorité à etcd. La perte de l'autre zone arrête le cluster :
+  il faudrait une troisième zone, bloquée par l'abonnement.
 - **Un seul point d'entrée** : le load balancer Azure porte l'unique adresse
   publique et n'envoie du trafic qu'aux nœuds qui répondent.
 - **Accès d'administration filtré** : SSH et l'API Kubernetes ne sont ouverts qu'à

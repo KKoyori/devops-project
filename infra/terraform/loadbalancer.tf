@@ -12,9 +12,10 @@ resource "azurerm_public_ip" "main" {
   resource_group_name = azurerm_resource_group.main.name
   allocation_method   = "Static"
   sku                 = "Standard"
-  zones               = var.zones
-  domain_name_label   = "${var.project}-${random_string.dns.result}"
-  tags                = local.tags
+  # L'adresse reste joignable si une zone tombe, même une zone sans nœud.
+  zones             = ["1", "2", "3"]
+  domain_name_label = "${var.project}-${random_string.dns.result}"
+  tags              = local.tags
 }
 
 resource "azurerm_lb" "main" {

@@ -7,13 +7,13 @@ variable "project" {
 variable "location" {
   description = "Région Azure, parmi celles autorisées par l'abonnement étudiant."
   type        = string
-  default     = "germanywestcentral"
+  default     = "spaincentral"
 }
 
 variable "zones" {
-  description = "Zones de disponibilité où répartir les nœuds. Vide si la région n'en propose pas."
+  description = "Zones de disponibilité où répartir les nœuds. L'abonnement étudiant n'a pas accès à la zone 3 en Espagne."
   type        = list(string)
-  default     = ["1", "2", "3"]
+  default     = ["1", "2"]
 }
 
 variable "node_count" {
@@ -40,7 +40,7 @@ variable "admin_cidr" {
 }
 
 variable "shutdown_time" {
-  description = "Heure d'arrêt quotidien des machines (HHMM), pour économiser le crédit. null pour désactiver."
+  description = "Heure d'arrêt quotidien des machines (HHMM), pour économiser le crédit. Chaîne vide pour désactiver."
   type        = string
   default     = "2300"
 }
