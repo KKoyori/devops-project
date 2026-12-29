@@ -42,3 +42,9 @@ ingress:
   className: traefik
   # Vide : répond à tous les noms de domaine.
   host: ""
+
+networkPolicy:
+  # Namespaces autorisés à joindre l'application.
+  ingressNamespace: kube-system
+  monitoringNamespace: monitoring
+  operatorNamespace: cnpg-system
