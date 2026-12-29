@@ -38,5 +38,18 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
 
+  # Outils de déploiement : docker compose run --rm tools
+  tools:
+    build: tools
+    profiles: [tools]
+    volumes:
+      - .:/work
+      - tools-azure:/home/tools/.azure
+      - tools-ssh:/home/tools/.ssh
+      - tools-kube:/home/tools/.kube
+
 volumes:
   db-data:
+  tools-azure:
+  tools-ssh:
+  tools-kube:
