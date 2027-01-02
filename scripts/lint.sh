@@ -31,8 +31,8 @@ misconfigurations() {
     --ignorefile .trivyignore.yaml .
 }
 chart() {
-  in_docker alpine/helm:4.3.3 lint --strict deploy/helm/wikimaster &&
-    in_docker alpine/helm:4.3.3 template wm deploy/helm/wikimaster |
+  in_docker alpine/helm:4.3.3 lint --strict --set monitoring.enabled=true deploy/helm/wikimaster &&
+    in_docker alpine/helm:4.3.3 template wm deploy/helm/wikimaster --set monitoring.enabled=true |
     docker run --rm --quiet -i ghcr.io/yannh/kubeconform:v0.7.0 -strict -summary -ignore-missing-schemas
 }
 terraform_code() {
@@ -48,9 +48,13 @@ ansible_code() {
     pip install --quiet --root-user-action=ignore ansible-core==2.22.1 ansible-lint==26.11.1 &&
     ansible-lint --offline --profile production site.yaml'
 }
+alerts() {
+  in_docker -w /repo/deploy/helm/wikimaster/files --entrypoint promtool prom/prometheus:v3.17.0 \
+    test rules alerts-test.yaml
+}
 scripts() { in_docker koalaman/shellcheck:v0.11.0 --severity=warning scripts/*.sh; }
 
-checks=(clang_format dockerfiles workflows yaml secrets misconfigurations chart terraform_code ansible_code scripts)
+checks=(clang_format dockerfiles workflows yaml secrets misconfigurations chart terraform_code ansible_code alerts scripts)
 pids=()
 for check in "${checks[@]}"; do
   "$check" >"$logs/$check" 2>&1 &
