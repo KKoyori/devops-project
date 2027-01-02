@@ -137,6 +137,8 @@ TEST_CASE("les métriques regroupent les joueurs sous une même route") {
   s.status("GET", kCards);
   s.status("GET", "/api/users/marin/cards");
   const auto text = s.metrics.serialize();
+  CHECK(text.find(R"(wikimaster_cards_collected_total{rarity="legendary"} 0)") !=
+        std::string::npos);
   CHECK(text.find(R"(route="/api/users/:user/cards")") != std::string::npos);
   CHECK(text.find("marin") == std::string::npos);
 }

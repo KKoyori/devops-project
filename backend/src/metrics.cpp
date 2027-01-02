@@ -15,7 +15,13 @@ Metrics::Metrics()
       cardsCollected_(prometheus::BuildCounter()
                           .Name("wikimaster_cards_collected_total")
                           .Help("Nombre de cartes collectées, par rareté.")
-                          .Register(registry_)) {}
+                          .Register(registry_)) {
+  // Prometheus mesure des hausses : sans départ à zéro, il ne verrait pas la
+  // première carte de chaque rareté.
+  for (const auto* rarity : {"common", "rare", "epic", "legendary"}) {
+    cardsCollected_.Add({{"rarity", rarity}});
+  }
+}
 
 void Metrics::observeRequest(const std::string& method, const std::string& route, int status,
                              double seconds) {
