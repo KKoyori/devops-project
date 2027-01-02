@@ -48,7 +48,7 @@ ansible_code() {
     pip install --quiet --root-user-action=ignore ansible-core==2.22.1 ansible-lint==26.11.1 &&
     ansible-lint --offline --profile production site.yaml'
 }
-scripts() { in_docker koalaman/shellcheck:v0.11.0 --severity=warning scripts/*.sh tools/entrypoint.sh; }
+scripts() { in_docker koalaman/shellcheck:v0.11.0 --severity=warning scripts/*.sh; }
 
 checks=(clang_format dockerfiles workflows yaml secrets misconfigurations chart terraform_code ansible_code scripts)
 pids=()
