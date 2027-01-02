@@ -9,10 +9,9 @@ data "http" "my_ip" {
   url = "https://api.ipify.org"
 }
 
-resource "azurerm_resource_group" "main" {
-  name     = "${var.project}-rg"
-  location = var.location
-  tags     = local.tags
+# Créé par scripts/azure-bootstrap.sh : GitHub n'a de droits que dans ce groupe.
+data "azurerm_resource_group" "main" {
+  name = "${var.project}-rg"
 }
 
 # Nom DNS public unique, sans avoir à acheter un domaine.

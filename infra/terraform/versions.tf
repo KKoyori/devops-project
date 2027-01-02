@@ -1,6 +1,14 @@
 terraform {
   required_version = "~> 1.17"
 
+  # L'état est partagé et verrouillé pendant un déploiement. Le nom du stockage
+  # est donné à "terraform init" par GitHub Actions.
+  backend "azurerm" {
+    container_name   = "tfstate"
+    key              = "wikimaster.tfstate"
+    use_azuread_auth = true
+  }
+
   required_providers {
     azurerm = {
       source  = "hashicorp/azurerm"
@@ -25,7 +33,7 @@ terraform {
   }
 }
 
-# L'abonnement vient de la variable d'environnement ARM_SUBSCRIPTION_ID.
+# L'abonnement et l'identité viennent des variables d'environnement ARM_*.
 provider "azurerm" {
   features {}
 }

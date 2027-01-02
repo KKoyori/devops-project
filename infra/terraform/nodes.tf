@@ -7,8 +7,8 @@ resource "azurerm_network_interface" "node" {
   for_each = local.nodes
 
   name                = "${each.key}-nic"
-  location            = azurerm_resource_group.main.location
-  resource_group_name = azurerm_resource_group.main.name
+  location            = var.location
+  resource_group_name = data.azurerm_resource_group.main.name
   tags                = local.tags
 
   ip_configuration {
@@ -39,8 +39,8 @@ resource "azurerm_linux_virtual_machine" "node" {
   for_each = local.nodes
 
   name                  = each.key
-  location              = azurerm_resource_group.main.location
-  resource_group_name   = azurerm_resource_group.main.name
+  location              = var.location
+  resource_group_name   = data.azurerm_resource_group.main.name
   size                  = var.vm_size
   zone                  = length(var.zones) > 0 ? var.zones[each.value % length(var.zones)] : null
   network_interface_ids = [azurerm_network_interface.node[each.key].id]
@@ -72,7 +72,7 @@ resource "azurerm_dev_test_global_vm_shutdown_schedule" "node" {
   for_each = var.shutdown_time == "" ? {} : local.nodes
 
   virtual_machine_id    = azurerm_linux_virtual_machine.node[each.key].id
-  location              = azurerm_resource_group.main.location
+  location              = var.location
   daily_recurrence_time = var.shutdown_time
   timezone              = "Romance Standard Time"
   tags                  = local.tags
