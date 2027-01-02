@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Contrôles de qualité et de sécurité du dépôt. Seul Docker est nécessaire.
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit
 
 # Git Bash sous Windows : garde les chemins des conteneurs intacts.
 export MSYS_NO_PATHCONV=1
@@ -18,7 +18,7 @@ clang_format() {
 }
 dockerfiles() {
   in_docker hadolint/hadolint:v2.17.0 hadolint \
-    backend/Dockerfile frontend/Dockerfile tools/Dockerfile
+    backend/Dockerfile frontend/Dockerfile tools/Dockerfile infra/ansible/test/Dockerfile
 }
 workflows() { in_docker rhysd/actionlint:1.7.12 -color; }
 yaml() { in_docker cytopia/yamllint:1 --strict .; }
@@ -27,7 +27,8 @@ secrets() {
     ghcr.io/gitleaks/gitleaks:v8.30.1 git --no-banner --redact .
 }
 misconfigurations() {
-  in_docker ghcr.io/aquasecurity/trivy:0.77.0 config --quiet --exit-code 1 --severity HIGH,CRITICAL .
+  in_docker ghcr.io/aquasecurity/trivy:0.77.0 config --quiet --exit-code 1 --severity HIGH,CRITICAL \
+    --ignorefile .trivyignore.yaml .
 }
 chart() {
   in_docker alpine/helm:4.3.3 lint --strict deploy/helm/wikimaster &&
@@ -42,8 +43,14 @@ terraform_code() {
       terraform init -backend=false -input=false -lockfile=readonly >/dev/null &&
       terraform validate'
 }
+ansible_code() {
+  in_docker -w /repo/infra/ansible -e HOME=/tmp python:3.13-slim-trixie sh -c '
+    pip install --quiet --root-user-action=ignore ansible-core==2.22.1 ansible-lint==26.11.1 &&
+    ansible-lint --offline --profile production site.yaml'
+}
+scripts() { in_docker koalaman/shellcheck:v0.11.0 --severity=warning scripts/*.sh tools/entrypoint.sh; }
 
-checks=(clang_format dockerfiles workflows yaml secrets misconfigurations chart terraform_code)
+checks=(clang_format dockerfiles workflows yaml secrets misconfigurations chart terraform_code ansible_code scripts)
 pids=()
 for check in "${checks[@]}"; do
   "$check" >"$logs/$check" 2>&1 &
