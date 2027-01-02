@@ -1,0 +1,11 @@
+# Un point d'entrée par nœud. Avec un nombre de copies fixe, toutes démarrent sur
+# le premier nœud, avant que les autres rejoignent le cluster.
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    deployment:
+      kind: DaemonSet

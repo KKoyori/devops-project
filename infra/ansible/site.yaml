@@ -1,0 +1,31 @@
+# Installe un cluster K3s sur les machines créées par Terraform.
+- name: Préparer les nœuds
+  hosts: k3s
+  become: true
+  any_errors_fatal: true
+  tasks:
+    - name: Installer K3s sans le démarrer
+      ansible.builtin.import_role:
+        name: k3s
+        tasks_from: install
+
+# Un nœud à la fois : le cluster garde sa majorité pendant une mise à jour.
+- name: Démarrer le cluster
+  hosts: k3s
+  become: true
+  serial: 1
+  any_errors_fatal: true
+  tasks:
+    - name: Configurer et démarrer K3s
+      ansible.builtin.import_role:
+        name: k3s
+        tasks_from: start
+
+- name: Finaliser le cluster
+  hosts: k3s[0]
+  become: true
+  tasks:
+    - name: Régler les composants communs
+      ansible.builtin.import_role:
+        name: k3s
+        tasks_from: finalize

@@ -1,0 +1,80 @@
+# Le premier nœud crée le cluster. Si un cluster existe déjà, un nœud remplacé
+# rejoint l'un de ses membres au lieu d'en créer un second.
+- name: Choisir le nœud de référence
+  ansible.builtin.set_fact:
+    k3s_primary: >-
+      {{ (groups['k3s'] | select('in', k3s_members) | list + [groups['k3s'][0]]) | first }}
+  vars:
+    k3s_members: >-
+      {{ groups['k3s'] | map('extract', hostvars) | selectattr('k3s_member.stat.exists', 'defined')
+         | selectattr('k3s_member.stat.exists') | map(attribute='inventory_hostname') | list }}
+
+- name: Lire le jeton du cluster
+  ansible.builtin.slurp:
+    src: /var/lib/rancher/k3s/server/token
+  delegate_to: "{{ k3s_primary }}"
+  register: k3s_token
+  when: inventory_hostname != k3s_primary and not k3s_member.stat.exists
+  no_log: true
+
+# Un membre garde sa configuration d'entrée : remplacer un nœud ne redémarre pas
+# les autres.
+- name: Configurer l'entrée dans le cluster
+  ansible.builtin.template:
+    src: join.yaml.j2
+    dest: /etc/rancher/k3s/config.yaml.d/join.yaml
+    mode: "0600"
+  # Le fichier contient le jeton.
+  diff: false
+  when: not k3s_member.stat.exists
+  notify: Redémarrer K3s
+
+- name: Configurer K3s
+  ansible.builtin.template:
+    src: config.yaml.j2
+    dest: /etc/rancher/k3s/config.yaml
+    mode: "0600"
+  notify: Redémarrer K3s
+
+- name: Configurer Traefik
+  ansible.builtin.copy:
+    src: traefik.yaml
+    dest: /var/lib/rancher/k3s/server/manifests/wikimaster-traefik.yaml
+    mode: "0600"
+
+- name: Créer le service K3s
+  ansible.builtin.template:
+    src: k3s.service.j2
+    dest: /etc/systemd/system/k3s.service
+    mode: "0644"
+  notify: Redémarrer K3s
+
+- name: Activer K3s au démarrage
+  ansible.builtin.systemd_service:
+    name: k3s
+    enabled: true
+    daemon_reload: true
+
+- name: Appliquer les changements maintenant
+  ansible.builtin.meta: flush_handlers
+
+- name: Vérifier que K3s est démarré
+  ansible.builtin.systemd_service:
+    name: k3s
+    state: started
+
+- name: Attendre que l'API réponde
+  ansible.builtin.command: k3s kubectl get --raw /readyz
+  register: k3s_ready
+  changed_when: false
+  retries: 60
+  delay: 3
+  until: k3s_ready.rc == 0
+
+- name: Attendre que le nœud soit prêt
+  ansible.builtin.command: k3s kubectl wait --for=condition=Ready node/{{ inventory_hostname }} --timeout=10s
+  register: k3s_node
+  changed_when: false
+  retries: 20
+  delay: 3
+  until: k3s_node.rc == 0

@@ -1,0 +1,8 @@
+# {{ ansible_managed }}
+# Lu une seule fois, quand le nœud entre dans le cluster.
+{% if inventory_hostname == k3s_primary %}
+cluster-init: true
+{% else %}
+server: https://{{ hostvars[k3s_primary].private_ip }}:6443
+token: {{ k3s_token.content | b64decode | trim }}
+{% endif %}

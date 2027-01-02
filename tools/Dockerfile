@@ -17,6 +17,7 @@ COPY entrypoint.sh /usr/local/bin/
 RUN useradd --create-home --uid 1000 tools \
     && install -d -o tools -g tools -m 700 /home/tools/.azure /home/tools/.ssh /home/tools/.kube
 USER 1000:1000
+ENV ANSIBLE_CONFIG=/work/infra/ansible/ansible.cfg KUBECONFIG=/home/tools/.kube/wikimaster
 WORKDIR /work
 ENTRYPOINT ["entrypoint.sh"]
 CMD ["bash"]
