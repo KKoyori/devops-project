@@ -12,7 +12,7 @@ Projet DevOps ISIMA 2027, réalisé par Lucas Chanet et Marin Chauvet.
 | `backend/` | API C++ : recherche de cartes et collections     |
 | `frontend/`| Interface HTML/JS servie par Nginx              |
 | `deploy/`  | Chart Helm et cluster local de test             |
-| `infra/`   | Terraform : réseau et machines sur Azure        |
+| `infra/`   | Terraform (réseau et machines Azure) et Ansible (Kubernetes) |
 | `tools/`   | Conteneur avec tous les outils de déploiement   |
 | `scripts/` | Contrôles de qualité, communs à la CI et au poste |
 
@@ -64,7 +64,7 @@ kind create cluster --config deploy/kind/cluster.yaml
 # Opérateur qui gère PostgreSQL
 helm repo add cnpg https://cloudnative-pg.github.io/charts
 helm upgrade --install cnpg cnpg/cloudnative-pg --version 0.30.0 \
-  --namespace cnpg-system --create-namespace --wait
+  --namespace cnpg-system --create-namespace --set replicaCount=2 --wait
 
 # Le jeu
 kubectl apply -f deploy/namespace.yaml
@@ -152,6 +152,44 @@ terraform apply -var shutdown_time=
 L'ensemble coûte environ 4,50 $ par jour sans arrêt, hors taxes, aux tarifs de
 décembre 2026.
 
+## Installer Kubernetes sur les machines
+
+Terraform écrit l'inventaire d'Ansible. Toujours dans le conteneur `tools` :
+
+```sh
+cd infra/ansible
+ansible-playbook site.yaml
+kubectl get nodes
+```
+
+La commande peut être relancée sans risque : elle ne change que ce qui doit
+l'être. Pour mettre à jour K3s, modifier la version et l'empreinte dans
+`roles/k3s/defaults/main.yaml`, puis la relancer : les nœuds passent un par un.
+
+Le même code se teste sans Azure, sur trois machines simulées dans Docker :
+
+```sh
+./scripts/test-ansible.sh up
+./scripts/test-ansible.sh kubectl get nodes
+./scripts/test-ansible.sh down
+```
+
+### Remplacer un nœud perdu
+
+```sh
+kubectl delete node wikimaster-node-1
+terraform -chdir=../terraform apply -replace='azurerm_linux_virtual_machine.node["wikimaster-node-1"]'
+ssh-keygen -R '[ADRESSE_IP]:2201'      # la nouvelle machine a une autre identité
+ansible-playbook site.yaml
+```
+
+La copie de la base que portait ce nœud est perdue avec son disque. Supprimer son
+volume et son pod (ici `wm-db-3`) suffit pour que l'opérateur en recrée une :
+
+```sh
+kubectl -n wikimaster delete pvc/wm-db-3 pod/wm-db-3
+```
+
 ## Choix d'architecture : infrastructure
 
 - **Trois nœuds, tous identiques** : chacun peut porter le control plane et le
@@ -167,6 +205,27 @@ décembre 2026.
   l'adresse IP de la personne qui déploie, et SSH n'accepte que des clés.
 - **Pas d'AKS** : le Kubernetes géré par Azure rendrait Ansible inutile, alors que
   la configuration des serveurs fait partie du projet.
+- **K3s** : un Kubernetes complet en un seul programme, assez léger pour des
+  machines de 4 Go. Ses fichiers sont vérifiés par empreinte avant l'installation.
+- **Secrets** : chiffrés dans etcd. Le jeton du cluster est généré par K3s sur le
+  premier nœud et n'est jamais écrit dans le dépôt.
+- **Composants du cluster doublés** : un Traefik par nœud et deux CoreDNS. K3s n'en
+  lance qu'un de chaque, dont la panne couperait tout le site.
+- **Pannes détectées plus vite** : un nœud muet est déclaré perdu après 20 s au lieu
+  de 50, et ses pods sont déplacés 30 s plus tard au lieu de 300.
 - **État Terraform local** : il contient la clé SSH, il est donc exclu de Git. Une
   seule personne déploie à la fois ; un stockage distant avec verrou serait
   nécessaire pour une équipe plus grande.
+
+Essai sur les trois machines simulées : extinction brutale du nœud qui porte la base
+principale, pendant que les deux autres sont interrogés sans arrêt.
+
+| Mesure                                  | 1 opérateur PostgreSQL | 2 opérateurs |
+| --------------------------------------- | ---------------------- | ------------ |
+| Nœud déclaré perdu                      | 18 s                   | 42 s         |
+| Dernier échec sur la page               | 19 s                   | 43 s         |
+| Collections de nouveau accessibles      | 87 s                   | 70 s         |
+
+Aucune carte n'a été perdue. Le délai de détection varie, sans doute selon que le
+nœud éteint dirigeait ou non le cluster. Un second opérateur évite d'attendre son
+redémarrage quand il se trouve sur le nœud perdu.
