@@ -20,6 +20,8 @@ node() {
   docker run -d --name "wm-node-$1" --hostname "wikimaster-node-$1" --network "$net" --ip "10.30.0.1$1" \
     --privileged --cgroupns private --tmpfs /run --tmpfs /tmp -v /var/lib/rancher -v /var/lib/kubelet \
     wm-ansible-node >/dev/null
+  # Comme sur une vraie machine, où systemd partage les points de montage.
+  docker exec "wm-node-$1" mount --make-rshared /
   docker exec "wm-node-$1" install -d -o ops -g ops -m 700 /home/ops/.ssh
   tools cat /home/tools/.ssh/id.pub |
     docker exec -i "wm-node-$1" install -o ops -g ops -m 600 /dev/stdin /home/ops/.ssh/authorized_keys
