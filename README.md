@@ -77,6 +77,20 @@ kubectl -n wikimaster port-forward service/wm-frontend 8080:80
 
 `kind delete cluster --name wikimaster` supprime tout, y compris les données.
 
+### Ajouter la supervision
+
+```sh
+kubectl create namespace monitoring
+kubectl apply -f deploy/monitoring/networkpolicy.yaml
+helm upgrade --install monitoring \
+  oci://ghcr.io/prometheus-community/charts/kube-prometheus-stack --version 97.3.1 \
+  --namespace monitoring -f deploy/monitoring/values.yaml --wait
+helm upgrade wm deploy/helm/wikimaster --namespace wikimaster --set monitoring.enabled=true
+
+# Tableau de bord « Wiki Master » sur http://localhost:3000/grafana/
+kubectl -n monitoring port-forward service/monitoring-grafana 3000:80
+```
+
 ## Choix d'architecture : Kubernetes
 
 - **Helm** : un seul paquet décrit toute l'application, et `values.yaml` regroupe
@@ -127,6 +141,24 @@ Les règles réseau se vérifient depuis de vrais pods, une fois le jeu install�
 ```sh
 ./scripts/test-network.sh
 ```
+
+## Choix d'architecture : supervision
+
+- **Prometheus et Grafana** : Prometheus relève les mesures toutes les 15 à 30 s,
+  Grafana les affiche. Le backend publie ses propres mesures (trafic, erreurs, temps de
+  réponse, cartes collectées) sur un port séparé, invisible pour les joueurs.
+- **Tout est dans Git** : le tableau de bord, les alertes et les réglages. Rien n'est
+  configuré à la main dans Grafana, où personne ne peut se connecter ni écrire.
+- **Alertes testées** : jeu indisponible, trop d'erreurs, réponses lentes, base sans
+  primaire, copie de la base manquante, nœud perdu. La CI rejoue des scénarios avec
+  `promtool`.
+- **Historique non conservé** : les mesures restent dans le pod de Prometheus. S'il
+  change de nœud, il repart aussitôt mais sans le passé.
+- **Pas de notification** : les alertes se lisent dans Grafana. Les envoyer par message
+  demanderait un destinataire et un secret.
+
+Essai sur les trois machines simulées, un nœud éteint brutalement : les alertes « nœud
+perdu » et « copie de la base manquante » se déclenchent en moins de 2 min 30.
 
 ## Déployer sur Azure
 
