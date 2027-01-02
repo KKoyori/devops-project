@@ -128,43 +128,50 @@ Les règles réseau se vérifient depuis de vrais pods, une fois le jeu install�
 ./scripts/test-network.sh
 ```
 
-## Créer l'infrastructure sur Azure
+## Déployer sur Azure
 
-Prérequis : Docker et un abonnement Azure. Terraform, Ansible, Azure CLI, Helm et
-kubectl sont fournis par le conteneur `tools`, dans la même version pour tous.
+Tout se lance depuis GitHub Actions : Terraform crée les machines, puis Ansible y
+installe Kubernetes. Aucun mot de passe Azure n'est stocké sur GitHub.
 
-```sh
-docker compose run --rm tools            # ouvre un terminal avec les outils
-az login --use-device-code               # une seule fois
-cd infra/terraform
-terraform init
-terraform apply
-```
+### Préparation, une seule fois
 
-`terraform destroy` supprime tout et arrête la facturation. Les machines
-s'éteignent aussi chaque soir à 23 h, et ne se rallument pas seules. Pour laisser
-le jeu en ligne jour et nuit :
+1. Dans GitHub, **Settings > Environments**, créer l'environnement `azure` **avant
+   tout lancement**. Y activer **Required reviewers** avec le propriétaire de
+   l'abonnement, et limiter **Deployment branches** à `main`.
+2. Dans [Azure Cloud Shell](https://shell.azure.com), avec le compte propriétaire de
+   l'abonnement :
 
-```sh
-terraform apply -var shutdown_time=
-```
+   ```sh
+   git clone https://github.com/KKoyori/devops-project.git
+   ./devops-project/scripts/azure-bootstrap.sh
+   ```
 
-L'ensemble coûte environ 4,50 $ par jour sans arrêt, hors taxes, aux tarifs de
-décembre 2026.
+3. Copier les quatre valeurs affichées dans les secrets de l'environnement `azure`.
+
+Pour un autre dépôt, adapter d'abord la variable `subject` du script.
+
+### Lancement
+
+Dans **Actions > Infrastructure > Run workflow**, choisir :
+
+| Action        | Effet                                                       |
+| ------------- | ----------------------------------------------------------- |
+| Prévisualiser | affiche ce qui serait créé, sans rien modifier              |
+| Créer         | crée ou met à jour les machines, puis installe Kubernetes   |
+| Supprimer     | supprime les machines et arrête leur facturation            |
+
+Le déploiement attend ensuite l'approbation du propriétaire de l'abonnement.
+
+Les machines s'éteignent chaque soir à 23 h et ne se rallument pas seules. Cocher
+**Garder les machines allumées la nuit** pour laisser le jeu en ligne. L'ensemble
+coûte alors environ 4,50 $ par jour, hors taxes, aux tarifs de décembre 2026.
 
 ## Installer Kubernetes sur les machines
 
-Terraform écrit l'inventaire d'Ansible. Toujours dans le conteneur `tools` :
-
-```sh
-cd infra/ansible
-ansible-playbook site.yaml
-kubectl get nodes
-```
-
-La commande peut être relancée sans risque : elle ne change que ce qui doit
-l'être. Pour mettre à jour K3s, modifier la version et l'empreinte dans
-`roles/k3s/defaults/main.yaml`, puis la relancer : les nœuds passent un par un.
+Terraform écrit l'inventaire d'Ansible, puis le workflow lance le playbook
+`infra/ansible/site.yaml`. Il peut être relancé sans risque : il ne change que ce
+qui doit l'être. Pour mettre à jour K3s, modifier la version et l'empreinte dans
+`roles/k3s/defaults/main.yaml`, puis relancer **Créer** : les nœuds passent un par un.
 
 Le même code se teste sans Azure, sur trois machines simulées dans Docker :
 
@@ -176,19 +183,16 @@ Le même code se teste sans Azure, sur trois machines simulées dans Docker :
 
 ### Remplacer un nœud perdu
 
-```sh
-kubectl delete node wikimaster-node-1
-terraform -chdir=../terraform apply -replace='azurerm_linux_virtual_machine.node["wikimaster-node-1"]'
-ssh-keygen -R '[ADRESSE_IP]:2201'      # la nouvelle machine a une autre identité
-ansible-playbook site.yaml
-```
+1. Retirer l'ancien nœud du cluster : `kubectl delete node wikimaster-node-1`.
+2. Supprimer sa machine virtuelle et son disque dans Azure.
+3. Relancer **Créer** : Terraform recrée la machine et Ansible la fait entrer dans le
+   cluster, sans redémarrer les autres.
+4. La copie de la base que portait ce nœud est perdue avec son disque. Supprimer son
+   volume et son pod (ici `wm-db-3`) pour que l'opérateur en recrée une :
 
-La copie de la base que portait ce nœud est perdue avec son disque. Supprimer son
-volume et son pod (ici `wm-db-3`) suffit pour que l'opérateur en recrée une :
-
-```sh
-kubectl -n wikimaster delete pvc/wm-db-3 pod/wm-db-3
-```
+   ```sh
+   kubectl -n wikimaster delete pvc/wm-db-3 pod/wm-db-3
+   ```
 
 ## Choix d'architecture : infrastructure
 
@@ -202,7 +206,7 @@ kubectl -n wikimaster delete pvc/wm-db-3 pod/wm-db-3
 - **Un seul point d'entrée** : le load balancer Azure porte l'unique adresse
   publique et n'envoie du trafic qu'aux nœuds qui répondent.
 - **Accès d'administration filtré** : SSH et l'API Kubernetes ne sont ouverts qu'à
-  l'adresse IP de la personne qui déploie, et SSH n'accepte que des clés.
+  l'adresse IP de la machine qui déploie, et SSH n'accepte que des clés.
 - **Pas d'AKS** : le Kubernetes géré par Azure rendrait Ansible inutile, alors que
   la configuration des serveurs fait partie du projet.
 - **K3s** : un Kubernetes complet en un seul programme, assez léger pour des
@@ -213,9 +217,13 @@ kubectl -n wikimaster delete pvc/wm-db-3 pod/wm-db-3
   lance qu'un de chaque, dont la panne couperait tout le site.
 - **Pannes détectées plus vite** : un nœud muet est déclaré perdu après 20 s au lieu
   de 50, et ses pods sont déplacés 30 s plus tard au lieu de 300.
-- **État Terraform local** : il contient la clé SSH, il est donc exclu de Git. Une
-  seule personne déploie à la fois ; un stockage distant avec verrou serait
-  nécessaire pour une équipe plus grande.
+- **Déploiement sans mot de passe** : GitHub prouve son identité à Azure avec un jeton
+  temporaire (OIDC). Azure ne l'accepte que pour l'environnement `azure` de ce dépôt,
+  et l'identité utilisée n'a de droits que dans le groupe de ressources du projet.
+- **Approbation manuelle** : la création a un coût, une personne la valide à chaque fois.
+- **État Terraform dans Azure** : chaque déploiement repart du même état, verrouillé
+  pendant son usage. Il contient la clé SSH : le stockage est privé et n'accepte que
+  les identités Azure, pas de clé d'accès partagée.
 
 Essai sur les trois machines simulées : extinction brutale du nœud qui porte la base
 principale, pendant que les deux autres sont interrogés sans arrêt.
