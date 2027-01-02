@@ -1,0 +1,52 @@
+{{- if .Values.monitoring.enabled }}
+{{- $backend := dict "root" $ "component" "backend" }}
+{{- $labels := include "wikimaster.labels" (dict "root" $ "component" "monitoring") }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ .Release.Name }}-backend
+  labels:
+    {{- $labels | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "wikimaster.selectorLabels" $backend | nindent 6 }}
+  endpoints:
+    - port: metrics
+      interval: 15s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: {{ .Release.Name }}-database
+  labels:
+    {{- $labels | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      cnpg.io/cluster: {{ .Release.Name }}-db
+  podMetricsEndpoints:
+    - port: metrics
+      interval: 15s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ .Release.Name }}-alerts
+  labels:
+    {{- $labels | nindent 4 }}
+spec:
+  {{- .Files.Get "files/alerts.yaml" | nindent 2 }}
+---
+# Chargé automatiquement par Grafana grâce à son label.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-dashboard
+  labels:
+    {{- $labels | nindent 4 }}
+    grafana_dashboard: "1"
+data:
+  wikimaster.json: |
+    {{- .Files.Get "files/dashboard.json" | nindent 4 }}
+{{- end }}

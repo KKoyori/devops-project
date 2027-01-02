@@ -48,3 +48,7 @@ networkPolicy:
   ingressNamespace: kube-system
   monitoringNamespace: monitoring
   operatorNamespace: cnpg-system
+
+# Mesures, alertes et tableau de bord. Demande kube-prometheus-stack.
+monitoring:
+  enabled: false
