@@ -1,0 +1,80 @@
+# Réglages de kube-prometheus-stack, adaptés à trois machines de 4 Go.
+
+# Lit les règles et les cibles de tous les namespaces, dont celles du jeu.
+prometheus:
+  prometheusSpec:
+    ruleSelectorNilUsesHelmValues: false
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    # Mesures gardées dans le pod : s'il change de nœud, il repart aussitôt, sans
+    # l'historique. Un disque local l'obligerait à attendre le retour du nœud.
+    retention: 7d
+    retentionSize: 2GB
+    resources:
+      requests:
+        cpu: 100m
+        memory: 400Mi
+      limits:
+        memory: 900Mi
+
+grafana:
+  # Consultation sans compte, en lecture seule. Personne ne peut se connecter : les
+  # tableaux de bord se modifient dans Git.
+  grafana.ini:
+    auth:
+      disable_login_form: true
+    auth.anonymous:
+      enabled: true
+      org_role: Viewer
+    auth.basic:
+      enabled: false
+    analytics:
+      check_for_updates: false
+      reporting_enabled: false
+    server:
+      root_url: "%(protocol)s://%(domain)s/grafana/"
+      serve_from_sub_path: true
+  # Lit les fichiers au démarrage puis toutes les 30 s, sans compte administrateur.
+  sidecar:
+    dashboards:
+      searchNamespace: ALL
+      skipReload: true
+    datasources:
+      enabled: false
+  datasources:
+    datasources.yaml:
+      apiVersion: 1
+      datasources:
+        - name: Prometheus
+          uid: prometheus
+          type: prometheus
+          url: http://monitoring-kube-prometheus-prometheus:9090
+          isDefault: true
+          jsonData:
+            timeInterval: 15s
+  serviceMonitor:
+    path: /grafana/metrics
+  resources:
+    requests:
+      cpu: 50m
+      memory: 150Mi
+    limits:
+      memory: 400Mi
+
+# Les alertes se consultent dans Grafana et Prometheus. Les envoyer par message
+# demanderait un secret et un destinataire.
+alertmanager:
+  enabled: false
+defaultRules:
+  disabled:
+    PrometheusNotConnectedToAlertmanagers: true
+
+# K3s regroupe ces composants dans un seul programme et ne les expose pas.
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeProxy:
+  enabled: false
+kubeEtcd:
+  enabled: false
