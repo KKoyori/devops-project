@@ -1,0 +1,71 @@
+name: Infrastructure
+run-name: ${{ inputs.action }} l'infrastructure
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Que faire ?
+        type: choice
+        options: [Prévisualiser, Créer, Supprimer]
+      always_on:
+        description: Garder les machines allumées la nuit
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# Jamais deux déploiements en même temps, et jamais d'arrêt en plein milieu.
+concurrency:
+  group: infrastructure
+  cancel-in-progress: false
+
+jobs:
+  infrastructure:
+    name: ${{ inputs.action }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    # Attend l'approbation du propriétaire de l'abonnement Azure.
+    environment: azure
+    permissions:
+      contents: read
+      id-token: write # jeton GitHub échangé contre un accès Azure temporaire
+    env:
+      ARM_USE_OIDC: "true"
+      ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      STATE_ACCOUNT: ${{ secrets.AZURE_STATE_ACCOUNT }}
+      TF_VAR_shutdown_time: ${{ !inputs.always_on && '2300' || '' }}
+      TF_IN_AUTOMATION: "true"
+      # Exigé par compose.yaml, mais la base locale n'est pas lancée ici.
+      POSTGRES_PASSWORD: unused
+      TOOLS: docker compose run --rm -T tools
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Préparation des outils
+        run: |
+          docker compose build tools
+          # L'utilisateur du conteneur doit pouvoir écrire l'inventaire.
+          sudo chown -R 1000:1000 infra
+      - name: Connexion à l'état Terraform
+        run: >-
+          $TOOLS terraform -chdir=infra/terraform init -input=false
+          -backend-config="storage_account_name=$STATE_ACCOUNT"
+      - name: Prévisualisation
+        if: inputs.action == 'Prévisualiser'
+        run: $TOOLS terraform -chdir=infra/terraform plan -input=false
+      - name: Création des machines
+        if: inputs.action == 'Créer'
+        run: $TOOLS terraform -chdir=infra/terraform apply -input=false -auto-approve
+      - name: Installation de Kubernetes
+        if: inputs.action == 'Créer'
+        run: |
+          $TOOLS ansible-playbook infra/ansible/site.yaml
+          $TOOLS kubectl get nodes
+      - name: Suppression
+        if: inputs.action == 'Supprimer'
+        run: $TOOLS terraform -chdir=infra/terraform destroy -input=false -auto-approve
