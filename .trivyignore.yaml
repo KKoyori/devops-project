@@ -1,0 +1,5 @@
+misconfigurations:
+  # systemd a besoin de root. L'image ne sert qu'aux tests et n'est jamais publiée.
+  - id: DS-0002
+    paths:
+      - infra/ansible/test/Dockerfile

@@ -1,0 +1,24 @@
+# La version fait partie du fichier : en changer redémarre K3s.
+[Unit]
+Description=Kubernetes (K3s {{ k3s_version }})
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=notify
+ExecStartPre=-/sbin/modprobe br_netfilter
+ExecStartPre=-/sbin/modprobe overlay
+ExecStart=/usr/local/bin/k3s server
+# Les conteneurs continuent de tourner pendant un redémarrage de K3s.
+KillMode=process
+Delegate=yes
+LimitNOFILE=1048576
+LimitNPROC=infinity
+LimitCORE=infinity
+TasksMax=infinity
+TimeoutStartSec=0
+Restart=always
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target

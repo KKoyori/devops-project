@@ -38,5 +38,26 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
 
+  # Outils de déploiement : docker compose run --rm tools
+  tools:
+    build: tools
+    profiles: [tools]
+    # Accès Azure temporaire, fourni par GitHub Actions.
+    environment:
+      - ACTIONS_ID_TOKEN_REQUEST_TOKEN
+      - ACTIONS_ID_TOKEN_REQUEST_URL
+      - ARM_CLIENT_ID
+      - ARM_SUBSCRIPTION_ID
+      - ARM_TENANT_ID
+      - ARM_USE_OIDC
+      - TF_IN_AUTOMATION
+      - TF_VAR_shutdown_time
+    volumes:
+      - .:/work
+      - tools-ssh:/home/tools/.ssh
+      - tools-kube:/home/tools/.kube
+
 volumes:
   db-data:
+  tools-ssh:
+  tools-kube:
