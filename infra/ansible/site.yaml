@@ -2,8 +2,12 @@
 - name: Préparer les nœuds
   hosts: k3s
   become: true
+  gather_facts: false
   any_errors_fatal: true
   tasks:
+    - name: Attendre que les machines neuves acceptent SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 300
     - name: Installer K3s sans le démarrer
       ansible.builtin.import_role:
         name: k3s
@@ -13,6 +17,7 @@
 - name: Démarrer le cluster
   hosts: k3s
   become: true
+  gather_facts: false
   serial: 1
   any_errors_fatal: true
   tasks:
@@ -24,6 +29,7 @@
 - name: Finaliser le cluster
   hosts: k3s[0]
   become: true
+  gather_facts: false
   tasks:
     - name: Régler les composants communs
       ansible.builtin.import_role:
